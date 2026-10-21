@@ -178,4 +178,11 @@ REFS = {
             "An imperative style, high-performance deep learning library. In Advances in Neural Information "
             "Processing Systems 32. arXiv:1912.01703. https://arxiv.org/abs/1912.01703",
  "rdkit": "Landrum, G. RDKit: Open-source cheminformatics. https://www.rdkit.org",
+ "kopko": "Kopko, J., Graber, D., Eyrilmez, S. M., Mazurenko, S., Bednar, D., Sedlar, J., & Sivic, J. "
+          "(2025). Generalization beyond benchmarks: Evaluating learnable protein-ligand scoring functions "
+          "on unseen targets. arXiv:2512.05386. https://arxiv.org/abs/2512.05386",
+ "hiqbind": "Wang, Y., Sun, K., Li, J., Guan, X., Zhang, O., Bagni, D., Zhang, Y., Carlson, H. A., & "
+            "Head-Gordon, T. L. (2025). A workflow to create a high-quality protein-ligand binding dataset "
+            "for training, validation, and prediction tasks. Digital Discovery, 4(5), 1209-1220. "
+            "https://doi.org/10.1039/d4dd00357h",
 }
