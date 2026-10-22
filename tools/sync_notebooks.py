@@ -75,7 +75,12 @@ PREREQ = [
     (r"\{STRUCT\}/\{\{?id\}\}?/protein\.pdb", "ensaff.fetch_structures", "logic",
      "LP-PDBBind yapi desenini kullaniyor ama yapi indirme CAGRISI yok"),
     (r"HQSTRUCT.*\{\{?id\}\}?/protein\.pdb|hiqbind\.fetch_for\(", "hiqbind.fetch_for(", "logic",
-     "HiQBind yapi desenini kullaniyor ama HiQBind indirme CAGRISI yok"),
+     "HiQBind yapi desenini RCSB yolundan kullaniyor ama indirme CAGRISI yok"),
+    # Arsiv yolu: index_archive cagriliyorsa arsivin inmesi ve acilmasi gerekir.
+    (r"hiqbind\.index_archive\(", "hiqbind.ARCHIVE", "logic",
+     "index_archive cagriliyor ama arsiv indirme adimi yok"),
+    (r"hiqbind\.attach_stems\(", "hiqbind.index_archive(", "logic",
+     "attach_stems cagriliyor ama index_archive cagrilmamis"),
     (r"hq_shells\.", "%%writefile ensaff/hq_shells.py", "any",
      "hq_shells cagriliyor ama modul yazma hucresi yok"),
     (r"\bhiqbind\.", "%%writefile ensaff/hiqbind.py", "any",

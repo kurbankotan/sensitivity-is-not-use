@@ -154,5 +154,53 @@ for k in (0, 1, 5):
 check("ozellik sayilari 25 / 25 / 125", [sizes[0], sizes[1], sizes[5]] == [25, 25, 125],
       str([sizes[0], sizes[1], sizes[5]]))
 
+print("\n8) arsiv indeksleme: gercek duzen uzerinde")
+# v23'un A bolumu arsivin duzenini kesfedip hata verdi ve duzen soyleymis:
+#   <kok>/raw_data_hiq_sm/<pdbid>/<stem>/<stem>_protein.pdb
+#   <kok>/raw_data_hiq_sm/<pdbid>/<stem>/<stem>_ligand_refined.sdf
+# Burada o duzen taklit edilip indeksleme sinaniyor.
+import glob as _glob
+aroot, aflat = tempfile.mkdtemp(), tempfile.mkdtemp()
+specs = [("10gs","VWW","A","210"), ("1abc","LIG","B","5"), ("2def","XYZ","A","1"),
+         ("3ghi","ABC","C","77")]
+for pid, lg, ch, rs in specs:
+    stem = f"{pid}_{lg}_{ch}_{rs}"
+    dd = os.path.join(aroot, "raw_data_hiq_sm", pid, stem); os.makedirs(dd)
+    for suf in ("_protein.pdb", "_protein_refined.pdb", "_protein_hetatm.pdb",
+                "_hetatm.pdb", "_ligand.pdb", "_ligand_refined.sdf"):
+        open(os.path.join(dd, stem + suf), "w").close()
+# peptit alt kumesi de olsun; KULLANILMAMALI
+pd_ = os.path.join(aroot, "raw_data_hiq_poly", "6ghj", "6ghj_PHE-GLN_B_1-3"); os.makedirs(pd_)
+for suf in ("_protein.pdb", "_ligand_refined.sdf"):
+    open(os.path.join(pd_, "6ghj_PHE-GLN_B_1-3" + suf), "w").close()
+
+IDX = hiqbind.index_archive(aroot, aflat, min_complexes=4)
+check("dort kucuk molekul kompleksi baglandi", len(IDX) == 4, f"{len(IDX)}")
+check("peptit alt kumesi DAHIL EDILMEDI", "6ghj" not in set(IDX["pdbid"]),
+      f"pdbid'ler: {sorted(IDX['pdbid'])}")
+tgt = os.path.realpath(os.path.join(aflat, "10gs_VWW_A_210", "protein.pdb"))
+check("protein olarak _protein.pdb secildi (refined/hetatm DEGIL)",
+      os.path.basename(tgt) == "10gs_VWW_A_210_protein.pdb", os.path.basename(tgt))
+ltg = os.path.realpath(os.path.join(aflat, "10gs_VWW_A_210", "ligand.sdf"))
+check("ligand olarak SDF secildi (_ligand.pdb degil)",
+      ltg.endswith(".sdf"), os.path.basename(ltg))
+PPa = os.path.join(aflat, "{id}", "protein.pdb")
+LPa = os.path.join(aflat, "{id}", "ligand.sdf")
+check("duz desen hattin bekledigi bicimde cozuluyor",
+      os.path.exists(PPa.format(id="1abc_LIG_B_5")) and
+      os.path.exists(LPa.format(id="1abc_LIG_B_5")))
+
+print("\n9) meta veri ile arsiv eslestirmesi")
+meta = pd.DataFrame([{"id": "10gs", "smiles": "c", "seq": "P1", "y": 6.4, "lig": "VWW", "chain": "A"},
+                     {"id": "1abc", "smiles": "c", "seq": "P2", "y": 7.0, "lig": "LIG", "chain": "B"},
+                     {"id": "9zzz", "smiles": "c", "seq": "P3", "y": 5.0, "lig": "QQQ", "chain": "A"}])
+joined = hiqbind.attach_stems(meta, IDX)
+check("arsivde olmayan PDB girisi dusuruldu", "9zzz" not in set(joined["id"]),
+      f"{sorted(joined['id'])}")
+check("kimlik artik kompleks klasoru (stem)", "10gs_VWW_A_210" in set(joined["id"]))
+check("eslesen satir sayisi 2", len(joined) == 2, f"{len(joined)}")
+check("kimlikler duz dizinde gercekten var",
+      all(os.path.exists(PPa.format(id=i)) for i in joined["id"]))
+
 print("\n" + ("TUM KONTROLLER GECTI" if OK else "BAZI KONTROLLER KALDI"))
 sys.exit(0 if OK else 1)

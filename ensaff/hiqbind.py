@@ -101,9 +101,17 @@ def load_hiqbind(csv, measurements=("kd", "ki"), sign="=", max_res=None,
           f"test {len(te)} ({te['uni'].nunique()} protein), UniProt kesisimi 0")
     print(f"[hiqbind] pK medyan {d['y'].median():.2f}, sd {d['y'].std():.2f}, "
           f"cozunurluk medyan {d['res'].median():.2f} A")
-    cols = ["id", "smiles", "seq", "y"]
-    return {"train": tr[cols].reset_index(drop=True),
-            "test": te[cols].reset_index(drop=True),
+    # lig ve chain, arsivdeki kompleks klasoruyle TAM eslestirme icin tasinir;
+    # build_records yalnizca id ve y okur, fazladan sutun zarar vermez.
+    d["lig"] = d["Ligand Name"].astype(str)
+    d["chain"] = d["Ligand Chain"].astype(str)
+    cols = ["id", "smiles", "seq", "y", "lig", "chain"]
+    return {"train": tr.assign(lig=tr["Ligand Name"].astype(str),
+                               chain=tr["Ligand Chain"].astype(str))[cols]
+                      .reset_index(drop=True),
+            "test": te.assign(lig=te["Ligand Name"].astype(str),
+                              chain=te["Ligand Chain"].astype(str))[cols]
+                     .reset_index(drop=True),
             "full": d[cols + ["uni", "res"]].reset_index(drop=True)}
 
 
@@ -159,6 +167,224 @@ def fetch_for(df, out, workers=12, report_every=500):
     pd.DataFrame(done, columns=["id", "durum"]).to_csv(
         os.path.join(out, "_fetch_log.csv"), index=False)
     return c
+
+
+ARCHIVE = "https://ndownloader.figshare.com/files/52379345"   # hiqbind.tar.gz, ~8.07 GB
+
+
+def discover_layout(root, max_probe=40):
+    """Arsivin dosya duzenini KESFEDER, varsaymaz.
+
+    HiQBind'in figshare paketindeki klasor ve dosya adlandirmasi belgelenmemis
+    durumda; bu oturumdan README indirilemedi. Duzeni tahmin edip pp_pat/lp_pat
+    yazmak yerine, burada gercekten bakip cikariyoruz. Bulunamazsa anlasilir
+    bicimde duruyor ve gordugu dosyalari yaziyor, boylece desen elle duzeltilebilir.
+
+    (pp_pat, lp_pat) dondurur; ikisi de "{id}" yer tutucusu icerir.
+    """
+    import collections
+    root = os.path.abspath(root)
+    # PDB kimligi gibi gorunen (4 karakter) klasorleri ara, her derinlikte
+    cand = []
+    for dirpath, dirnames, filenames in os.walk(root):
+        base = os.path.basename(dirpath)
+        if len(base) == 4 and base[0].isdigit() and filenames:
+            cand.append((dirpath, base, filenames))
+            if len(cand) >= max_probe:
+                break
+    if not cand:
+        listing = []
+        for dirpath, dirnames, filenames in os.walk(root):
+            listing.append(f"{os.path.relpath(dirpath, root)}: "
+                           f"{dirnames[:4]} {filenames[:6]}")
+            if len(listing) >= 12:
+                break
+        raise RuntimeError("PDB kimligi gibi klasor bulunamadi. Gorulenler:\n  "
+                           + "\n  ".join(listing))
+
+    pro = collections.Counter()
+    lig = collections.Counter()
+    for dirpath, base, files in cand:
+        for f in files:
+            low = f.lower()
+            tmpl = f.replace(base, "{id}").replace(base.upper(), "{id}")
+            if low.endswith((".pdb", ".cif")) and "ligand" not in low:
+                pro[tmpl] += 1
+            if low.endswith((".sdf", ".mol2")) and "protein" not in low:
+                lig[tmpl] += 1
+    if not pro or not lig:
+        raise RuntimeError(
+            f"protein veya ligand dosyasi tanimlanamadi.\n"
+            f"  ornek klasor: {cand[0][0]}\n  icindekiler: {sorted(cand[0][2])[:12]}")
+
+    # Tercih sirasi onemli ve rastgele birakilamaz. Bu calismada cep, 10 A
+    # kesme ve en fazla 64 kalinti ile BIZIM tarafimizdan tanimlaniyor; arsivde
+    # hazir kesilmis bir "pocket" dosyasi varsa onu kullanmak cep tanimini
+    # degistirir ve LP-PDBBind kolu ile karsilastirmayi bozar. Bu yuzden
+    # "protein" iceren ad acikca tercih edilir, "pocket" en sona atilir.
+    def _rank(t):
+        low = t.lower()
+        return (0 if "protein" in low else (2 if "pocket" in low else 1), -pro[t], t)
+    pro_t = sorted(pro, key=_rank)[0]
+    lig_t = sorted(lig, key=lambda t: (-lig[t], t))[0]
+    if "pocket" in pro_t.lower():
+        print("[hiqbind] !! UYARI: yalnizca hazir kesilmis cep dosyasi bulundu. "
+              "Cep tanimi LP kolundan farkli olur, karsilastirma esdeger degildir.")
+    rel = os.path.relpath(cand[0][0], root)
+    depth = rel.replace(cand[0][1], "{id}")
+    pp = os.path.join(root, depth, pro_t)
+    lp = os.path.join(root, depth, lig_t)
+    print(f"[hiqbind] duzen kesfedildi ({len(cand)} klasor incelendi)")
+    print(f"[hiqbind]   protein: {pro_t}   ({pro.most_common(3)})")
+    print(f"[hiqbind]   ligand : {lig_t}   ({lig.most_common(3)})")
+    print(f"[hiqbind]   pp_pat = {pp}")
+    print(f"[hiqbind]   lp_pat = {lp}")
+    return pp, lp
+
+
+def coverage(df, pp_pat, lp_pat):
+    """Kac kompleksin HEM protein HEM ligand dosyasi var."""
+    ok = [r.id for r in df.itertuples()
+          if os.path.exists(pp_pat.format(id=r.id)) and os.path.exists(lp_pat.format(id=r.id))]
+    print(f"[hiqbind] kapsama: {len(ok)}/{len(df)} (%{100*len(ok)/max(1,len(df)):.1f})")
+    return set(ok)
+
+
+def eq_datasets(split, pp_pat, lp_pat, cache_dir=None, cutoff=10.0, max_res=64,
+                val_frac=0.15, seed=0, arm="eq"):
+    """HiQBind bolmesinden esdegisken ag veri kumeleri. Dogrulama bolmesi
+    PROTEIN duzeyinde ayrilir (seq sutunu UniProt kimligini tasiyor)."""
+    from .equiv import EquivDataset
+    tr_all = split["train"]
+    unis = tr_all["seq"].astype(str).unique().copy()
+    np.random.RandomState(seed).shuffle(unis)
+    g = tr_all.groupby("seq").size().reindex(unis).cumsum()
+    k = int((g <= val_frac * len(tr_all)).sum())
+    vset = set(unis[:max(k, 1)])
+    va = tr_all[tr_all["seq"].isin(vset)].reset_index(drop=True)
+    tr = tr_all[~tr_all["seq"].isin(vset)].reset_index(drop=True)
+    assert not (set(tr["seq"]) & set(va["seq"])), "dogrulama bolmesi sizdiriyor"
+    print(f"[hiqbind] esdegisken bolmeler: egitim {len(tr)}, dogrulama {len(va)}, "
+          f"test {len(split['test'])}")
+    mk = lambda df, nm: EquivDataset(
+        df, pp_pat, lp_pat, nm, arm=arm, cutoff=cutoff, max_res=max_res,
+        cache=(os.path.join(cache_dir, f"hqeq_{arm}_{nm}.npz") if cache_dir else None))
+    return mk(tr, "train"), mk(va, "val"), mk(split["test"], "test")
+
+
+# Arsivin gercek duzeni (v23 A bolumunde kesfedildi):
+#   <kok>/raw_data_hiq_sm/<pdbid>/<stem>/<stem>_protein.pdb
+#   <kok>/raw_data_hiq_sm/<pdbid>/<stem>/<stem>_ligand_refined.sdf
+# burada <stem> = <pdbid>_<LIGAND>_<ZINCIR>_<KALINTI> seklinde.
+# Ayrica raw_data_hiq_poly var: ligandi PEPTIT olan kompleksler. Bu calisma
+# kucuk molekul baglanmasi uzerine, o yuzden YALNIZCA _sm kullanilir.
+SUBSET_DIR = {"sm": "raw_data_hiq_sm", "poly": "raw_data_hiq_poly"}
+
+# Protein icin "_protein.pdb": LP-PDBBind kolunda da ham protein kullaniliyor.
+# "_protein_refined" ve "_protein_hetatm" farkli islemlerden gecmis surumlerdir
+# ve kullanilsalar iki kol esdeger olmaz.
+PROTEIN_PREF = ("_protein.pdb",)
+# Ligand icin SDF gerekir (hat SDF okuyor). "_ligand_refined.sdf" HiQBind'in
+# duzelttigi surumdur ve veri kumesinin varlik sebebi odur.
+LIGAND_PREF = ("_ligand.sdf", "_ligand_refined.sdf")
+
+
+def index_archive(root, flat, subset="sm", limit=None, min_complexes=1000):
+    """Arsivi tarar ve her kompleks icin DUZ bir dizin kurar.
+
+    Hattin her yerinde yapi deseni `<kok>/{id}/protein.pdb` ve
+    `<kok>/{id}/ligand.sdf` bicimindedir (RCSB getiricisinin cikti duzeni).
+    Arsiv ise iki kademeli ve dosya adlari komplekse gore degisiyor. Tek bir
+    `{id}` yer tutucusu bunu ifade edemez, o yuzden kopyalamak yerine
+    SEMBOLIK BAGLANTI ile duz bir dizin kuruyoruz: disk maliyeti sifir,
+    hattin geri kalani hic degismiyor.
+
+    Kompleks kimligi (stem) `<pdbid>_<LIGAND>_<ZINCIR>_<KALINTI>` olur.
+    DataFrame dondurur: stem, pdbid, lig, chain, resid.
+    """
+    import pandas as pd
+    sub = os.path.join(root, SUBSET_DIR[subset])
+    assert os.path.isdir(sub), (
+        f"{SUBSET_DIR[subset]} bulunamadi. Kokte gorulenler: "
+        f"{sorted(os.listdir(root))[:8]}")
+    os.makedirs(flat, exist_ok=True)
+
+    rows, miss_p, miss_l = [], 0, 0
+    pdbdirs = sorted(d for d in os.listdir(sub) if os.path.isdir(os.path.join(sub, d)))
+    for pdbid in pdbdirs:
+        pdir = os.path.join(sub, pdbid)
+        for stem in sorted(os.listdir(pdir)):
+            cdir = os.path.join(pdir, stem)
+            if not os.path.isdir(cdir):
+                continue
+            files = set(os.listdir(cdir))
+            pf = next((stem + x for x in PROTEIN_PREF if (stem + x) in files), None)
+            lf = next((stem + x for x in LIGAND_PREF if (stem + x) in files), None)
+            if pf is None:
+                miss_p += 1
+                continue
+            if lf is None:
+                miss_l += 1
+                continue
+            d = os.path.join(flat, stem)
+            os.makedirs(d, exist_ok=True)
+            for src, dst in ((pf, "protein.pdb"), (lf, "ligand.sdf")):
+                link = os.path.join(d, dst)
+                if not os.path.exists(link):
+                    try:
+                        os.symlink(os.path.join(cdir, src), link)
+                    except FileExistsError:
+                        pass
+            parts = stem.split("_")
+            rows.append({"stem": stem, "pdbid": parts[0],
+                         "lig": parts[1] if len(parts) > 1 else "",
+                         "chain": parts[2] if len(parts) > 2 else "",
+                         "resid": parts[3] if len(parts) > 3 else ""})
+            if limit and len(rows) >= limit:
+                break
+        if limit and len(rows) >= limit:
+            break
+
+    df = pd.DataFrame(rows)
+    print(f"[hiqbind] {SUBSET_DIR[subset]}: {len(pdbdirs)} PDB girisi, "
+          f"{len(df)} kompleks baglandi")
+    if miss_p or miss_l:
+        print(f"[hiqbind]   atlanan: protein yok {miss_p}, ligand SDF yok {miss_l}")
+    assert len(df) >= min_complexes, (
+        f"beklenenden cok az kompleks baglandi: {len(df)} < {min_complexes}")
+    return df
+
+
+def attach_stems(split_df, index_df):
+    """Meta veri satirlarini arsivdeki kompleks klasorleriyle eslestirir.
+
+    Eslestirme once (pdbid, ligand, zincir) uclusuyle denenir; tutmazsa ayni
+    PDB girisinin herhangi bir kompleksine dusulur. Kimlik, duz dizindeki
+    klasor adi (stem) olur; boylece yapi deseni `{id}/protein.pdb` kalir.
+    """
+    by3, by1 = {}, {}
+    for r in index_df.itertuples():
+        by3.setdefault((r.pdbid.lower(), str(r.lig).upper(), str(r.chain)), r.stem)
+        by1.setdefault(r.pdbid.lower(), r.stem)
+    out, exact, fallback = [], 0, 0
+    for r in split_df.itertuples():
+        pid = str(r.id).lower()
+        k = (pid, str(getattr(r, "lig", "")).upper(), str(getattr(r, "chain", "")))
+        st = by3.get(k)
+        if st:
+            exact += 1
+        else:
+            st = by1.get(pid)
+            if st:
+                fallback += 1
+        out.append(st)
+    d = split_df.copy()
+    d["stem"] = out
+    d = d[d["stem"].notna()].copy()
+    d["id"] = d["stem"]
+    print(f"[hiqbind] eslestirme: tam {exact}, PDB girisine dusen {fallback}, "
+          f"eslesmeyen {len(split_df) - len(d)}")
+    return d.drop(columns=["stem"])
 
 
 def main(argv=None):

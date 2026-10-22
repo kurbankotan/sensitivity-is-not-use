@@ -3,6 +3,12 @@ import pandas as pd
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from extract_ligand import ligand_pdb_to_sdf
 from rdkit import Chem, RDLogger; RDLogger.DisableLog("rdApp.*")
+if len(sys.argv) < 2:
+    # Bu betik indirilmis yapilar uzerinde calisir, kendi basina bir birim
+    # testi degildir. Argumansiz cagrilinca IndexError veriyordu ve depoyu
+    # yeni klonlayan birine bozuk gorunuyordu.
+    sys.exit("kullanim: python tools/test_sdf.py <yapilarin kok dizini>\n"
+             "  kok dizinde BDB2020+.csv ve /tmp/extract_test/<pdbid>/ligand.pdb beklenir")
 ROOT = sys.argv[1]
 df = pd.read_csv(os.path.join(ROOT, "BDB2020+.csv"))
 tpl_ok = raw = fail = skip = 0
