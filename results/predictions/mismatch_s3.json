@@ -1,0 +1,9 @@
+{
+ "arm": "mismatch",
+ "seed": 3,
+ "valid_rmse": 1.4991047382354736,
+ "best_epoch": 197,
+ "test_rmse": 1.5300120115280151,
+ "n_test": 4185,
+ "minutes": 6.5
+}

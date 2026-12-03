@@ -12,23 +12,27 @@ import matplotlib.pyplot as plt
 from matplotlib import rcParams
 
 # --------------------------------------------------------------- stil
-# ACS: tek sutun 3.33 in, cift sutun 7.0 in. Yazi tipi Arial/Helvetica.
-# Liberation Sans, Arial ile ayni metriklere sahiptir.
+# Tek sutun 3.33 in, cift sutun 7.0 in.
+# Yazi tipi Times benzeri serif: Liberation Serif, Times New Roman ile ayni
+# metriklere sahip. Matematik icin stix, o da Times uyumlu.
 COL1, COL2 = 3.33, 7.00
 
-PALETTE = {          # dataviz skill referans paleti, validate_palette.js ile
-    "s1": "#2a78d6", # slot 1 mavi   - degistirilmemis yapi modeli
-    "s2": "#eb6834", # slot 2 turuncu- poz ayirt etmeye zorlanan kol
-    "s3": "#1baf7a", # slot 3 su yesili - ucuncu seri (dogrudan etiketlenir)
+# Iki renkli palet: mor ve koyu hardal. Mor mavi tarafa, hardal sari tarafa
+# dustugu icin kirmizi-yesil korlugunde korunan eksende ayrisiyorlar.
+# cvd_check.py ile dogrulandi (Vienot/Brettel dikromat benzetimi, CIE Lab dE76):
+#   normal gorus 112.7 | protanopi 115.1 | deuteranopi 113.5 | tritanopi 31.8
+#   gri ton farki 0.185, yani siyah beyaz baskida da ayrisiyorlar.
+# Esik 20 kabul edildi; en kotu durum 31.8 ile rahat geciyor.
+PALETTE = {
+    "s1": "#6A3D9A",  # mor    - birinci seri (degistirilmemis yapi modeli)
+    "s2": "#B8860B",  # hardal - ikinci seri (kontrol ve zorlanan kollar)
+    "s3": "#52514e",  # ucuncu seri gerekirse notr gri; su an kullanilmiyor
     "ink": "#0b0b0b",
     "ink2": "#52514e",
     "mute": "#8a8982",
     "grid": "#dedcd4",
     "zero": "#b4b2a8",
 }
-# --pairs all ile her kapi gecti: CVD dE 9.2, normal gorus dE 24.0.
-# Su yesili kontrast uyarisi aldigi icin kullanildigi her yerde dogrudan
-# etiketlenir (rolyef kurali).
 
 HATCH = {"s1": "", "s2": "///", "s3": "...."}   # gri tonlamada ayirt etmek icin
 MARKER = {"s1": "o", "s2": "s", "s3": "^"}
@@ -36,8 +40,9 @@ MARKER = {"s1": "o", "s2": "s", "s3": "^"}
 
 def setup():
     rcParams.update({
-        "font.family": "sans-serif",
-        "font.sans-serif": ["Liberation Sans", "DejaVu Sans"],
+        "font.family": "serif",
+        "font.serif": ["Liberation Serif", "TeX Gyre Termes", "DejaVu Serif"],
+        "mathtext.fontset": "stix",
         "font.size": 8,
         "axes.labelsize": 8,
         "axes.titlesize": 8.5,
@@ -47,8 +52,12 @@ def setup():
         "axes.linewidth": 0.7,
         "xtick.major.width": 0.7,
         "ytick.major.width": 0.7,
-        "xtick.major.size": 2.5,
-        "ytick.major.size": 2.5,
+        "xtick.major.size": 3.0,
+        "ytick.major.size": 3.0,
+        "xtick.minor.size": 1.8,
+        "ytick.minor.size": 1.8,
+        "xtick.direction": "in",      # cizgiler disa degil ICE donuk
+        "ytick.direction": "in",
         "lines.linewidth": 1.2,
         "patch.linewidth": 0.7,
         "axes.edgecolor": PALETTE["ink2"],
@@ -68,7 +77,7 @@ def setup():
     })
 
 
-def save(fig, name, outdir="/home/claude/paper/figs"):
+def save(fig, name, outdir="/home/claude/work/figs"):
     import os
     os.makedirs(outdir, exist_ok=True)
     for ext in ("png", "pdf"):

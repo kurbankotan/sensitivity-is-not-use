@@ -1,0 +1,91 @@
+EnsAff / AEV-PLIG dis dogrulamasi -- dogrulanmis sayilar
+full, far ve mismatch kollari 15 ham tahmin dosyasindan; ligzero kolu
+kosu ciktilarindan (comparison.json, probe.json). n = 4185 kompleks.
+
+1. VERI AKISI
+   13013 LP-PDBBind CL1 kovalent-olmayan kompleks
+     -90  yapi dosyasi uretilemedi              -> 12923
+          (81 protein.pdb yok, 9 ligand.sdf yok)
+     -30  yapi var, graf uretilemedi            -> 12893  (full, far, ligzero)
+          (18 RDKit ligandi okuyamadi, 6 bag duzeni UNSPECIFIED,
+           3 civa, 2 demir: AEV-PLIG atom tipi tablosunda yok)
+    -108  mismatch kolunda donor yapisi eksik   -> 12785  (dort kolda ortak)
+   bolmeler: egitim 7249, dogrulama 1351, test 4185
+
+2. DOGRULUK (test bolmesi, pK)
+   tek modeller, tohum basina RMSE:
+     full      1.4858 1.5126 1.4952 1.5508 1.5016   ort 1.5092  ss 0.0252
+     far       1.5515 1.5879 1.5632 1.5679 1.5830   ort 1.5707  ss 0.0148
+     mismatch  1.5431 1.5588 1.5521 1.5300 1.5480   ort 1.5464  ss 0.0108
+     ligzero   1.4757 1.4707 1.4766 1.4688 1.4831   ort 1.4750  ss 0.0056
+     yshuffle  1.7342 1.7812 1.7804 1.7347 1.7663   ort 1.7594  ss 0.0235
+   5 modelin toplulugu:
+     full      RMSE 1.4731
+     far       RMSE 1.5261   full'a gore +0.0531  (%+3.60)
+     mismatch  RMSE 1.5084   full'a gore +0.0353  (%+2.40)
+     ligzero   RMSE 1.4403   full'a gore -0.0328  (%-2.23)
+     yshuffle  RMSE 1.6895   full'a gore +0.2165  (%+14.70)
+   topluluk Pearson / Spearman / MAE:
+     full      r 0.5360   rho 0.4951   MAE 1.1603
+     far       r 0.5034   rho 0.4663   MAE 1.1974
+     mismatch  r 0.5080   rho 0.4690   MAE 1.1926
+
+3. ISTATISTIK (esli onyukleme 2000, tohum basina Welch, BH)
+   far       fark +0.0531  %95 AG [+0.0370, +0.0688]   Welch p 0.0027  BH q 0.0054
+   mismatch  fark +0.0353  %95 AG [+0.0207, +0.0507]   Welch p 0.0261  BH q 0.0348
+   ligzero   fark -0.0328  %95 AG [-0.0530, -0.0125]   Welch p 0.0368  BH q 0.0368
+   yshuffle  fark +0.2165  %95 AG [+0.1832, +0.2505]   Welch p 2.19e-07  BH q 8.77e-07
+
+4. AYNI HASAR, IKI ALET  (ikisi de TEK modellerde olculdu -- elma elmaya)
+   kol         sonda dRMSE  yeniden egitim          oran   sonda |dtahmin|
+   far              0.5813          0.0615          9.4x            1.3132
+   mismatch         0.0858          0.0372          2.3x            0.5968
+   ligzero          1.8385         -0.0342   ISARET TERS            2.8048
+   NOT: yshuffle kolu bir girdi mudahalesi degil (etiketler karistirildi),
+   bu yuzden sondasi yok.
+   NOT: ligzero kolunda sonda butun kollarin EN BUYUK hasarini bildiriyor,
+   yeniden egitilmis model ise full'dan DAHA IYI. Alet yalnizca abartmiyor,
+   isareti ters veriyor.
+   olcek icin: full toplulugun gercege ortalama |hatasi| = 1.1603 pK
+
+4b. OLCEK: MODEL TOPLAMDA NE OGRENDI
+   egitim ortalamasini tahmin eden sabit model: RMSE 1.7207 pK
+   modelin ogrendigi toplam sinyal: 1.7207 - 1.4731 = 0.2476 pK (topluluk)
+                                    1.7207 - 1.5092 = 0.2115 pK (tek model)
+   her kolun bu toplama orani (topluluk):
+     far       +0.0531  = ogrenilenin %+21.4'i
+     mismatch  +0.0353  = ogrenilenin %+14.3'i
+     ligzero   -0.0328  = ogrenilenin %-13.2'i
+     yshuffle  +0.2165  = ogrenilenin %+87.4'i
+   SONDANIN BILDIRDIGI KAYIP, ogrenilen sinyale gore (tek modeller):
+     far       0.5813 = ogrenilen sinyalin 2.7 kati
+     mismatch  0.0858 = ogrenilen sinyalin 0.4 kati
+     ligzero   1.8385 = ogrenilen sinyalin 8.7 kati
+   Bu, sondanin olcumunun ne olamayacagini gosteriyor: tek bir girdi
+   kanalinin dogruluga katkisi, modelin sabit tahmin ediciye gore
+   kazandigi TOPLAM dogruluktan buyuk olamaz. far kolunda sonda 2,7
+   kati, ligzero kolunda 8,7 kati bildiriyor.
+
+5. IKI MODEL BIRBIRINE MI YOKSA GERCEGE MI YAKIN
+   full <-> far tahmin korelasyonu   r = 0.9163
+   full <-> olculen afinite          r = 0.5360
+   full ile far arasi ortalama |fark| = 0.3664 pK
+   protein kaldirilinca kotulesen kompleks orani = 53.1%
+   |hata| degisiminin ortancasi = +0.0279 pK
+
+6. ATIF YONTEMLERI (ayni egitilmis modeller, n = 4185)
+   IG, taban: AEV blogu sifir           1.0000  (ss 0.0000)
+   IG, taban: tum oznitelikler sifir    0.0668  (ss 0.0127)
+   gradyan x girdi                      0.0757  (ss 0.0028)
+   occlusion, tahmin oynamasi           1.3132 pK (ss 0.0305)
+   taban nokta seciminin yarattigi oran: 15 kat
+
+7. YAYIMLANMIS TOPLULUK (baglam, birincil kanit DEGIL)
+   bozulmamis test RMSE 0.5421  (n = 4185)
+   far       sondasi dRMSE +1.3188  |dtahmin| 1.4460
+   mismatch  sondasi dRMSE +0.9739  |dtahmin| 1.0985
+   ligzero   sondasi dRMSE +3.3573  |dtahmin| 3.4922
+   egitim kumesi ortusmesi: AEV-PLIG'in PDBbind egitim listesi (split_core
+   == 'train', 18027 kayit) bizim 4250 kompleklik CL1 test bolmemizin
+   3912'sini iceriyor, yani %92.0. Bu sayilar ezberlenmis bir model uzerinde
+   olculmustur ve destekleyici olarak raporlanmalidir.

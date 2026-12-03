@@ -1,0 +1,9 @@
+{
+ "arm": "far",
+ "seed": 2,
+ "valid_rmse": 1.5023001432418823,
+ "best_epoch": 196,
+ "test_rmse": 1.5632380247116089,
+ "n_test": 4185,
+ "minutes": 6.5
+}

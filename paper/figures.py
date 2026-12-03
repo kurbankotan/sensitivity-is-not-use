@@ -307,18 +307,31 @@ def fig_resolution():
 
 # ------------------------------------------------------------------ Sekil 1
 def fig_design():
-    """Mesafe kanali modele nereden girer ve her mudahale hangi teli keser."""
-    from matplotlib.patches import FancyBboxPatch, FancyArrowPatch
-    fig, ax = plt.subplots(figsize=(COL2, 3.45))
-    ax.set_xlim(0, 100); ax.set_ylim(-27, 47); ax.axis("off")
+    """Mesafe kanali modele nereden girer ve her mudahale hangi teli keser.
 
-    def box(x0, x1, y0, y1, text, fc="white", fs=6.8, bold=False):
-        ax.add_patch(FancyBboxPatch((x0, y0), x1 - x0, y1 - y0,
-                                    boxstyle="round,pad=0.5,rounding_size=1.1",
-                                    fc=fc, ec=C["ink2"], lw=0.8, zorder=3))
-        ax.text((x0 + x1) / 2, (y0 + y1) / 2, text, ha="center", va="center",
-                fontsize=fs, zorder=4,
-                fontweight="bold" if bold else "normal")
+    Kutular renkli baslik bantli. Bant rengi anlam tasiyor: hardal bantlar
+    sinanan kanali (mesafe matrisi ve onun kodlamasi) isaretler, mor bantlar
+    geri kalan her seyi. Numarali isaretciler mudahale katmani oldugu icin
+    notr murekkep renginde; ucuncu bir seri rengi eklemiyorlar.
+    """
+    from matplotlib.patches import FancyArrowPatch, Rectangle
+    fig, ax = plt.subplots(figsize=(COL2, 3.6))
+    ax.set_xlim(0, 100); ax.set_ylim(-27, 47); ax.axis("off")
+    BAND = 5.2
+
+    def band_box(x0, x1, y0, y1, title, body=None, color=None, fs=6.8):
+        col = color or C["s1"]
+        if body is None:                 # govdesiz kutu yalnizca bant
+            y0 = y1 - BAND
+        ax.add_patch(Rectangle((x0, y0), x1 - x0, y1 - y0, fc="white",
+                               ec=C["ink2"], lw=0.8, zorder=3))
+        ax.add_patch(Rectangle((x0, y1 - BAND), x1 - x0, BAND, fc=col,
+                               ec=C["ink2"], lw=0.8, zorder=4))
+        ax.text((x0 + x1) / 2, y1 - BAND / 2, title, ha="center", va="center",
+                fontsize=fs, color="white", fontweight="bold", zorder=5)
+        if body:
+            ax.text((x0 + x1) / 2, (y0 + y1 - BAND) / 2, body, ha="center",
+                    va="center", fontsize=fs - 0.4, color=C["ink"], zorder=5)
 
     def wire(pts):
         for (xa, ya), (xb, yb) in zip(pts, pts[1:]):
@@ -330,38 +343,37 @@ def fig_design():
                                      zorder=2, shrinkA=0, shrinkB=0))
 
     def mark(x, y, n, ms=9.5, fs=6.0):
-        # nokta isaretcisi punto cinsindendir, eksen orani ne olursa olsun yuvarlak kalir
-        ax.plot(x, y, "o", ms=ms, color=C["s2"], mec="white", mew=0.9, zorder=7,
+        ax.plot(x, y, "o", ms=ms, color=C["ink"], mec="white", mew=0.9, zorder=7,
                 clip_on=False)
         ax.text(x, y, str(n), ha="center", va="center", fontsize=fs,
                 color="white", fontweight="bold", zorder=8)
 
-    box(2, 20, 37, 45, "Protein\nsequence")
-    box(2, 20, 21, 32, "Pocket residues\nnearest 64 within 10 Å")
-    box(2, 20, 1, 9, "Ligand\nheavy atoms")
-    box(26, 42, 37, 45, "ESM-2 650M")
-    box(26, 42, 21, 32, "Distance matrix\nD [residue, atom]", fc="#eaf1fc")
-    box(26, 42, 1, 9, "Atom features")
-    box(47, 60, 21, 32, "RBF encoding\n16 centres", fc="#eaf1fc")
-    box(65, 83, 6, 40,
-        "Pair representation\nz [residue, atom]\n\naxial attention\n"
-        "+ triangle update\nx 3 recycles\n\nlearned pooling")
-    box(87, 99, 21, 32, "Affinity\nmu, sigma", bold=True)
+    band_box(2, 20, 38.6, 45, "Protein sequence")
+    band_box(2, 20, 19, 32, "Pocket residues", "nearest 64\nwithin 10 Å")
+    band_box(2, 20, 2.6, 9, "Ligand atoms")
+    band_box(26, 42, 38.6, 45, "ESM-2 650M")
+    band_box(26, 42, 19, 32, "Distance matrix", "D [residue, atom]", color=C["s2"])
+    band_box(26, 42, 2.6, 9, "Atom features")
+    band_box(47, 60, 19, 32, "RBF encoding", "16 centres", color=C["s2"])
+    band_box(65, 83, 14, 40, "Pair representation",
+             "z [residue, atom]\n\naxial attention\n+ triangle update\n"
+             "x 3 recycles\n\nlearned pooling")
+    band_box(87, 99, 19, 32, "Affinity", "mu, sigma")
 
-    wire([(20, 41), (25.4, 41)])
-    wire([(42, 41), (74, 41), (74, 40.6)])
-    wire([(20, 26.5), (25.4, 26.5)])
-    wire([(42, 26.5), (46.4, 26.5)])
-    wire([(60, 26.5), (64.4, 26.5)])
-    wire([(20, 5), (25.4, 5)])
-    wire([(42, 5), (74, 5), (74, 5.4)])
-    wire([(83, 26.5), (86.4, 26.5)])
+    wire([(20, 42.4), (25.4, 42.4)])
+    wire([(42, 42.4), (74, 42.4), (74, 40.2)])
+    wire([(20, 25.0), (25.4, 25.0)])
+    wire([(42, 25.0), (46.4, 25.0)])
+    wire([(60, 25.0), (64.4, 25.0)])
+    wire([(20, 6.4), (25.4, 6.4)])
+    wire([(42, 6.4), (74, 6.4), (74, 13.8)])
+    wire([(83, 25.0), (86.4, 25.0)])
 
-    mark(22.7, 41, 1)
-    mark(22.7, 26.5, 2)
-    mark(44.2, 29.6, 3)
-    mark(44.2, 23.4, 4)
-    mark(84.7, 26.5, 5)
+    mark(22.7, 42.4, 1)
+    mark(22.7, 25.0, 2)
+    mark(44.2, 28.1, 3)
+    mark(44.2, 21.9, 4)
+    mark(84.7, 25.0, 5)
 
     key = [
         "baseline arm: the protein branch is removed and a whole-chain mean "
@@ -376,14 +388,16 @@ def fig_design():
         "rotated decoys",
     ]
     for i, line in enumerate(key):
-        yy = -5.0 - 4.4 * i
-        mark(2.2, yy, i + 1, ms=8.0, fs=5.4)
-        ax.text(6.0, yy, line, fontsize=6.3, va="center", ha="left",
-                color=C["ink"])
+        y = -4.5 - i * 4.3
+        ax.plot(3.2, y, "o", ms=8.0, color=C["ink"], mec="white", mew=0.8,
+                zorder=5, clip_on=False)
+        ax.text(3.2, y, str(i + 1), ha="center", va="center", fontsize=5.4,
+                color="white", fontweight="bold", zorder=6)
+        ax.text(7.0, y, line, ha="left", va="center", fontsize=6.2,
+                color=C["ink2"], zorder=5)
     save(fig, "fig1_design")
 
 
-# ------------------------------------------------------------------ Sekil 9
 def fig_calibration():
     """Iki olcut, iki sentetik rejim: hangisi dogru cevap veriyor."""
     fig, axes = plt.subplots(1, 2, figsize=(COL2, 2.35), sharey=True)
@@ -449,6 +463,34 @@ def fig_toc():
     ax.text(0, 0, "(retrained from scratch, the network loses nothing at all)",
             fontsize=6.4, va="center", color=C["ink2"])
     save(fig, "fig0_toc")
+
+
+def fig_toc_wide():
+    """Genis grafik ozet (174 x 51 mm). Springer en az 2.5:1 en-boy istiyor."""
+    fig, ax = plt.subplots(figsize=(6.85, 2.01))
+    ax.set_xlim(0, 100); ax.set_ylim(0, 100); ax.axis("off")
+    ax.text(0, 99, "Same pocket, same distances.", fontsize=9.4,
+            fontweight="bold", va="top", color=C["ink"])
+    ax.text(0, 82, "Only one model uses them.", fontsize=9.4,
+            fontweight="bold", va="top", color=C["ink"])
+    ax.text(0, 20, "cost of setting every protein-ligand distance to 8 "
+            + "\u00c5", fontsize=6.4, va="center", color=C["ink2"])
+    ax.text(0, 6, "(retrained from scratch, the network loses nothing at all)",
+            fontsize=6.4, va="center", color=C["ink2"])
+
+    rows = [("125 contact counts", 0.511, 1.462, C["s2"]),
+            ("1.96M-parameter network", 0.004, 1.488, C["s1"])]
+    x0, scale = 40.0, 30.0 / 0.511
+    for k, (lab, cost, rmse, col) in enumerate(rows):
+        yb = 64 - k * 42
+        ax.text(x0, yb + 16, lab, fontsize=6.9, va="center", color=C["ink"])
+        ax.add_patch(plt.Rectangle((x0, yb - 1), max(cost * scale, 0.7), 11,
+                                   fc=col, ec=C["ink2"], lw=0.7, zorder=3))
+        ax.text(x0 + max(cost * scale, 0.7) + 2.0, yb + 4.5, f"+{cost:.3f} pK",
+                fontsize=7.4, fontweight="bold", va="center", color=col)
+        ax.text(100, yb + 4.5, f"RMSE {rmse:.3f}", fontsize=6.6, va="center",
+                ha="right", color=C["ink2"])
+    save(fig, "fig0_toc_wide")
 
 
 # ------------------------------------------------------------------ Sekil 10

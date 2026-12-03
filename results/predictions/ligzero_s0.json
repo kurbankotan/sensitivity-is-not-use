@@ -1,0 +1,9 @@
+{
+ "arm": "ligzero",
+ "seed": 0,
+ "valid_rmse": 1.4704135656356812,
+ "best_epoch": 159,
+ "test_rmse": 1.4757018089294434,
+ "n_test": 4185,
+ "minutes": 9.7
+}

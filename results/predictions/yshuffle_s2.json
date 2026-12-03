@@ -1,0 +1,9 @@
+{
+ "arm": "yshuffle",
+ "seed": 2,
+ "valid_rmse": 1.8437837362289429,
+ "best_epoch": 2,
+ "test_rmse": 1.7803642749786377,
+ "n_test": 4185,
+ "minutes": 6.7
+}
